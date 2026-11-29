@@ -65,6 +65,11 @@
             anvild = member "anvild";
             anvilctl = member "anvilctl";
             anvil-router = member "anvil-router";
+            anvil-daemon-image = import ./images/daemon-image.nix {
+              inherit pkgs;
+              nix2container = nix2container.packages.${system}.nix2container;
+              anvild = member "anvild";
+            };
             anvil-sandbox-image = import ./images/sandbox-image.nix {
               inherit pkgs;
               nix2container = nix2container.packages.${system}.nix2container;

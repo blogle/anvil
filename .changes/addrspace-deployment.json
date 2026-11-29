@@ -1,0 +1,5 @@
+{
+  "type": "feature",
+  "semver": "minor",
+  "summary": "Package the Anvil daemon as an OCI image, provide a Kubernetes deployment base, and let Agent Sandbox workloads use a shared Nix PVC."
+}

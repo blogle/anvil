@@ -109,7 +109,15 @@ async fn daemon() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            Arc::new(AgentSandboxProvider::new(client, &namespace))
+            let mut provider = AgentSandboxProvider::new(client, &namespace);
+            if let Ok(claim) = std::env::var("ANVIL_SHARED_NIX_CLAIM") {
+                if claim.trim().is_empty() {
+                    eprintln!("anvild: ANVIL_SHARED_NIX_CLAIM cannot be empty");
+                    return ExitCode::FAILURE;
+                }
+                provider = provider.with_shared_nix_claim(claim);
+            }
+            Arc::new(provider)
         }
         other => {
             eprintln!(

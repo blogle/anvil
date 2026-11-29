@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: anvild
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: anvild-agent-sandbox
+subjects:
+  - kind: ServiceAccount
+    name: anvild
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: anvild-agent-sandbox
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: anvild-state
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: anvild
+spec:
+  selector:
+    app.kubernetes.io/name: anvild
+  ports:
+    - name: http
+      port: 8788
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: anvild
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: anvild
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: anvild
+    spec:
+      serviceAccountName: anvild
+      enableServiceLinks: false
+      containers:
+        - name: anvild
+          image: anvil-daemon:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8788
+          env:
+            - name: ANVIL_BIND
+              value: 0.0.0.0:8788
+            - name: ANVIL_DB
+              value: /state/anvil.db
+            - name: ANVIL_SANDBOX
+              value: agent-sandbox
+            - name: ANVIL_SANDBOX_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: ANVIL_ADVERTISE_URL
+              value: http://anvild:8788
+            - name: ANVIL_SANDBOX_IMAGE
+              value: anvil-sandbox:latest
+            - name: ANVIL_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: anvild-master-key
+                  key: ANVIL_SECRET_KEY
+          readinessProbe:
+            httpGet:
+              path: /v1/commissions
+              port: http
+          volumeMounts:
+            - name: state
+              mountPath: /state
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: anvild-state
