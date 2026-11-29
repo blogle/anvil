@@ -14,7 +14,7 @@ ci-check:
 
 # Merge-candidate verification: distributable packages build
 ci-verify:
-    nix build --no-link .#anvil .#anvild .#anvilctl .#anvil-router .#anvil-sandbox-image
+    nix build --no-link .#anvil .#anvild .#anvilctl .#anvil-router .#anvil-sandbox-image .#anvil-daemon-image
 
 # Load the sandbox image into the local podman store
 sandbox-load:

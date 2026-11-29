@@ -11,5 +11,6 @@
     anvilctl = self.packages.${system}.anvilctl;
     anvil-router = self.packages.${system}.anvil-router;
     anvil-sandbox-image = self.packages.${system}.anvil-sandbox-image;
+    anvil-daemon-image = self.packages.${system}.anvil-daemon-image;
   };
 }
