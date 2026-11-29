@@ -20,6 +20,7 @@ const WAIT: Duration = Duration::from_secs(120);
 
 pub struct AgentSandboxProvider {
     namespace: String,
+    shared_nix_claim: Option<String>,
     sandboxes: Api<DynamicObject>,
     claims: Api<PersistentVolumeClaim>,
     secrets: Api<Secret>,
@@ -35,10 +36,16 @@ impl AgentSandboxProvider {
         resource.plural = "sandboxes".into();
         Self {
             namespace: namespace.into(),
+            shared_nix_claim: None,
             sandboxes: Api::namespaced_with(client.clone(), namespace, &resource),
             claims: Api::namespaced(client.clone(), namespace),
             secrets: Api::namespaced(client, namespace),
         }
+    }
+
+    pub fn with_shared_nix_claim(mut self, claim: String) -> Self {
+        self.shared_nix_claim = Some(claim);
+        self
     }
 
     async fn ensure_workspace(&self, name: &str) -> Result<(), SandboxError> {
@@ -93,7 +100,8 @@ impl AgentSandboxProvider {
     }
 
     async fn create(&self, spec: &SandboxSpec) -> Result<SandboxHandle, SandboxError> {
-        let (sandbox, mut secret) = resources(spec, &self.namespace)?;
+        let (sandbox, mut secret) =
+            resources(spec, &self.namespace, self.shared_nix_claim.as_deref())?;
         self.ensure_workspace(&spec.name).await?;
         let sandbox = self
             .sandboxes
@@ -200,15 +208,15 @@ fn check_managed(
     Ok(())
 }
 
-fn resources(spec: &SandboxSpec, namespace: &str) -> Result<(DynamicObject, Secret), SandboxError> {
+fn resources(
+    spec: &SandboxSpec,
+    namespace: &str,
+    shared_nix_claim: Option<&str>,
+) -> Result<(DynamicObject, Secret), SandboxError> {
     validate_resource_name(&spec.name)?;
     let secret_name = format!("{}.launch", spec.name);
     let mut data = spec.env.clone();
-    let mut mounts = vec![
-        json!({"name": "workspace", "mountPath": "/workspace"}),
-        json!({"name": "nix-store", "mountPath": "/nix/store", "readOnly": true}),
-        json!({"name": "nix-daemon", "mountPath": "/nix/var/nix/daemon-socket", "readOnly": true}),
-    ];
+    let mut mounts = vec![json!({"name": "workspace", "mountPath": "/workspace"})];
     let mut files = Vec::<Value>::new();
     for (i, (path, content)) in spec.files.iter().enumerate() {
         if path.is_empty()
@@ -225,11 +233,24 @@ fn resources(spec: &SandboxSpec, namespace: &str) -> Result<(DynamicObject, Secr
         files.push(json!({"key": key, "path": key}));
         mounts.push(json!({"name": "launch-files", "mountPath": format!("/workspace/{path}"), "subPath": key, "readOnly": true}));
     }
-    let mut volumes = vec![
-        json!({"name": "workspace", "persistentVolumeClaim": {"claimName": spec.name}}),
-        json!({"name": "nix-store", "hostPath": {"path": "/nix/store", "type": "Directory"}}),
-        json!({"name": "nix-daemon", "hostPath": {"path": "/nix/var/nix/daemon-socket", "type": "Directory"}}),
-    ];
+    let mut volumes =
+        vec![json!({"name": "workspace", "persistentVolumeClaim": {"claimName": spec.name}})];
+    if let Some(claim) = shared_nix_claim {
+        volumes.push(json!({"name": "shared-nix", "persistentVolumeClaim": {"claimName": claim, "readOnly": true}}));
+        mounts.extend([
+            json!({"name": "shared-nix", "mountPath": "/nix/store", "subPath": "store", "readOnly": true}),
+            json!({"name": "shared-nix", "mountPath": "/nix/var/nix/daemon-socket", "subPath": "var/nix/daemon-socket", "readOnly": true}),
+        ]);
+    } else {
+        volumes.extend([
+            json!({"name": "nix-store", "hostPath": {"path": "/nix/store", "type": "Directory"}}),
+            json!({"name": "nix-daemon", "hostPath": {"path": "/nix/var/nix/daemon-socket", "type": "Directory"}}),
+        ]);
+        mounts.extend([
+            json!({"name": "nix-store", "mountPath": "/nix/store", "readOnly": true}),
+            json!({"name": "nix-daemon", "mountPath": "/nix/var/nix/daemon-socket", "readOnly": true}),
+        ]);
+    }
     if !files.is_empty() {
         volumes.push(
             json!({"name": "launch-files", "secret": {"secretName": secret_name, "items": files}}),
@@ -270,4 +291,48 @@ fn resources(spec: &SandboxSpec, namespace: &str) -> Result<(DynamicObject, Secr
         ..Default::default()
     };
     Ok((sandbox, secret))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use k8s_openapi::api::core::v1::PodSpec;
+
+    #[test]
+    fn shared_nix_mounts_the_existing_claim_without_node_host_paths() {
+        let spec = SandboxSpec {
+            name: "anvil-addrspace-smoke".into(),
+            image: "anvil-sandbox:latest".into(),
+            workspace: Default::default(),
+            files: BTreeMap::new(),
+            env: BTreeMap::new(),
+        };
+        let (sandbox, _) = resources(&spec, "dotfiles", Some("anvil-nix-shared")).unwrap();
+        let pod: PodSpec =
+            serde_json::from_value(sandbox.data["spec"]["podTemplate"]["spec"].clone()).unwrap();
+        let volumes = pod.volumes.unwrap();
+        assert!(volumes.iter().all(|volume| volume.host_path.is_none()));
+        let claim = volumes
+            .iter()
+            .find(|volume| volume.name == "shared-nix")
+            .unwrap()
+            .persistent_volume_claim
+            .as_ref()
+            .unwrap();
+        assert_eq!(claim.claim_name, "anvil-nix-shared");
+        assert_eq!(claim.read_only, Some(true));
+        let mounts = pod.containers[0].volume_mounts.as_ref().unwrap();
+        for (mount_path, subpath) in [
+            ("/nix/store", "store"),
+            ("/nix/var/nix/daemon-socket", "var/nix/daemon-socket"),
+        ] {
+            let mount = mounts
+                .iter()
+                .find(|mount| mount.mount_path == mount_path)
+                .unwrap();
+            assert_eq!(mount.name, "shared-nix");
+            assert_eq!(mount.sub_path.as_deref(), Some(subpath));
+            assert_eq!(mount.read_only, Some(true));
+        }
+    }
 }
