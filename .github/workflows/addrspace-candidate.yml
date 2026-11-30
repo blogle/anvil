@@ -1,0 +1,49 @@
+name: Addrspace candidate images
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - name: Build both images from the dispatch commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for image in anvil-daemon anvil-sandbox; do
+            copy=$(nix build --no-link --print-out-paths ".#$image-image.copyToDockerDaemon")
+            "$copy/bin/copy-to-docker-daemon"
+            docker image inspect "$image:latest" >/dev/null
+          done
+      - name: Push candidate images and report digests
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          # Separate package names preserve the incumbent's registry artifacts.
+          for image in anvil-daemon anvil-sandbox; do
+            repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$image-next"
+            tag="$repository:sha-$GITHUB_SHA"
+            docker tag "$image:latest" "$tag"
+            docker push "$tag"
+            digest=$(docker buildx imagetools inspect "$tag" --format '{{ json .Manifest }}' | jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))')
+            printf '%s@%s\n\n' "$repository" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          done
