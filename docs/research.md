@@ -148,6 +148,76 @@ Source: <https://github.com/kubernetes-sigs/agent-sandbox> — docs:
 **Adopted:** the production sandbox substrate (N15); labels as the router's
 contract; warm pools flagged for later if spin-up latency demands.
 
+## Thurbeen — Fleet (thurbox)
+
+Sources (reviewed 2026-11-29):
+[Fleet overview](https://thurbox.thurbeen.eu/docs/fleet.html),
+[architecture](https://thurbox.thurbeen.eu/docs/architecture.html),
+[runtime protocol](https://thurbox.thurbeen.eu/docs/runtime/index.html),
+[ChangeRequest controller](https://thurbox.thurbeen.eu/docs/fleet/controllers/change-request.html),
+[Forge controller](https://thurbox.thurbeen.eu/docs/fleet/controllers/forge.html),
+[Herdr runtime guide](https://thurbox.thurbeen.eu/docs/runtime/herdr-users.html),
+[MIT-licensed source](https://github.com/Thurbeen/thurbox). The project documents
+Fleet as headless; thurbox is its terminal UI. Current source has Rust workspace
+crates for API, controllers, store, runtime, manager, and forge, plus a separate
+`term-stream` crate. Workspace crates are marked `publish = false`; the upstream
+workspace uses Rust 2024 (current manifest declares Rust 1.99), while Anvil uses
+Rust 2021. The documented source-code examples and tests are useful reference,
+but the components are not available as compatible crates.io dependencies.
+
+- A Task controller is a pure decision function: it receives stored resource
+  state and explicit observations, returns a plan, and leaves I/O, lease
+  management, and status writes to the manager. Effects have deterministic keys;
+  the manager writes intent before execution and receipt afterwards. On restart,
+  it observes the keyed runtime session and adopts/reconciles it rather than
+  blindly repeating a spawn. `Known` / `Unknown` observations distinguish proven
+  absence from an unreadable runtime or forge.
+- Fleet separates session runtime from task orchestration. Its runtime protocol
+  supports a headless runtime or an optional terminal attach stream; `runtime-herdr`
+  bridges sessions to herdr-core, while the default runtime uses multiplexers.
+  The small `term-stream` codec defines snapshot/resync, output, resize, input,
+  paste and detach frames. This is a plausible M4 reference if Anvil needs a live
+  terminal attach, but not a replacement for Anvil's inner OpenCode HTTP harness.
+- The ChangeRequest controller stores a complete last-known forge snapshot,
+  increments a revision only when evidence changes, and retains the old snapshot
+  when a poll is Unknown or partial. A separate Forge controller consumes that
+  snapshot via per-task cursors and relays only unseen review notes/check/state
+  changes. This avoids each consumer polling the forge independently.
+- Fleet's draft-ready effect is especially relevant to Anvil's PR handoff:
+  policy decisions use a fresh snapshot bound to the PR head; the effect intent
+  is persisted first; the adapter re-reads head and draft state immediately
+  before mutation and refuses if they moved. If the mutation response is lost,
+  Fleet observes a later forge revision to decide whether it landed rather than
+  retrying blindly. Its [mark-ready E2E cases](https://github.com/Thurbeen/thurbox/blob/main/crates/fleet-cli/tests/e2e_mark_ready.rs)
+  cover moved heads, stale mirrors, already-ready states, and both lost/applied
+  and lost/not-applied outcomes. The read-then-write check narrows the race but
+  cannot make non-atomic forge APIs atomic.
+- `workspace-git` makes worktrees by deterministic key, treats partial workspace
+  creation as a recoverable condition, preserves uncommitted/untracked work on
+  release, and leaves pre-existing `file://` directories untouched. The model is
+  useful to inspect for workspace crash consistency; its release semantics must
+  not be copied blindly because Anvil's workspace/branch ownership contract is
+  different.
+
+**Comparison with Anvil:** both systems have a durable controller loop, but
+Fleet's Task is one long-lived agent session and follows a change the agent
+declares. Anvil's commission is a PR-oriented unit that provisions the branch
+and draft PR, drives bounded OpenCode API turns inside a sandbox, applies
+budgets and obligations, and decides convergence from deterministic GitHub
+evidence. Replacing Anvil's engine/store with Fleet would duplicate or displace
+N1–N20 semantics, while running an Anvil worker as an ordinary Fleet Task would
+not by itself satisfy N12–N15's OpenCode API, credential, and sandbox contracts.
+
+**Adopt selectively:** adapt Fleet's PR snapshot / keyed intent-receipt / Unknown
+recovery patterns at Anvil's existing `github` and `engine` boundaries. The
+codebase has a confirmed N6 gap: convergence records `needs-review` but does not
+mark the GitHub draft PR ready, and later ticks detect a merge but do not
+reopen a needs-review commission if the PR becomes unmergeable after handoff.
+This is tracked as ANVIL-109. Keep interactive terminal attach as a separate M4
+evaluation; `term-stream` is MIT licensed, but its unpublished crate is not a
+drop-in dependency. Do not integrate Fleet's process runtime in place of
+Anvil's sandbox boundary.
+
 ## opencode v2 (inner harness facts)
 
 Sources: <https://opencode.ai/docs/>, the OpenAPI document
