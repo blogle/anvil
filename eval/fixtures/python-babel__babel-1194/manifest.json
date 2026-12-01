@@ -1,0 +1,24 @@
+{
+  "instance_id": "python-babel__babel-1194",
+  "dataset_revision": "SWE-bench-Live/SWE-bench-Live@babb27e45e072219195db7a744bbf0d3c1a36e56 split=test",
+  "repo": "https://github.com/python-babel/babel",
+  "base_commit": "d9a257ec85ff58b1a706d0a4f05952399cbd755b",
+  "target_ref": "main",
+  "spec_file": "issue.md",
+  "checks": [
+    {
+      "name": "honolulu-short-gb",
+      "command": "nix develop -c python .anvil-eval/check_honolulu.py"
+    }
+  ],
+  "grader": {
+    "private_dir": "../../private/python-babel__babel-1194",
+    "gold_sha256": "5e50bbd3d9635ddca1558042b2f96a844bf90fd3baa5ed628be842477c1409e0",
+    "hidden_sha256": "0f1d62b5cd138e011fb752e110e3929b5084b26ded893bca85500aedf5eb2826",
+    "command": "nix develop -c python -m pytest -q \"tests/test_dates.py::test_issue_1192\" \"tests/test_dates.py::test_get_timezone_gmt[pytz.timezone]\" \"tests/test_dates.py::test_get_timezone_location[pytz.timezone]\"",
+    "hidden_patch": "hidden-tests.patch",
+    "timeout_secs": 900
+  },
+  "calibrated": true,
+  "snapshot_prepare": "python scripts/download_import_cldr.py && rm -f cldr-common-46.0.zip"
+}

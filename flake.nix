@@ -56,6 +56,7 @@
             });
             test = craneLib.mkCargoDerivation (commonArgs // {
               inherit cargoArtifacts;
+              nativeBuildInputs = [ pkgs.git pkgs.bash ];
               buildPhaseCargoCommand = "cargo test --offline --workspace";
             });
           };
@@ -64,6 +65,7 @@
             anvil = member "anvil";
             anvild = member "anvild";
             anvilctl = member "anvilctl";
+            anvil-eval = member "anvil-eval";
             anvil-router = member "anvil-router";
             anvil-daemon-image = import ./images/daemon-image.nix {
               inherit pkgs;

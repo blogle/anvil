@@ -1,0 +1,12 @@
+{
+  "campaign": "phase-a-session",
+  "lever": "session",
+  "tasks": 6,
+  "repeats": 2,
+  "configurations": ["continuous", "fresh"],
+  "scheduled_rollouts": 24,
+  "per_rollout": {"turns": 6, "tokens": 120000, "deadline_mins": 15},
+  "ceiling_tokens": 600000,
+  "smoke": {"turns": 6, "tokens": 120000, "deadline_mins": 15},
+  "notes": "Budget decisions recorded before live inference. Engine token limits are evaluated between turns; the in-flight turn can overshoot a token allowance. Stop scheduling at the campaign ceiling and record all unrun pairs."
+}

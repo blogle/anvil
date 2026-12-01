@@ -1,0 +1,57 @@
+{
+  "campaign": "phase-a-session",
+  "classification": "exploratory_incomplete_not_acceptance_evidence",
+  "dataset_revision": "babb27e45e072219195db7a744bbf0d3c1a36e56",
+  "model": "openai/gpt-6.1-sol#high",
+  "lever": "session",
+  "scheduled": 24,
+  "executed": 3,
+  "unrun": 21,
+  "scheduling_ceiling_tokens": 600000,
+  "observed_tokens": 1167821,
+  "limits": {"turns": 6, "tokens": 120000, "deadline_minutes": 15},
+  "limitations": [
+    "Token guards run between turns. The last completed turn overshot the campaign ceiling; no further inference was scheduled.",
+    "Gold and hidden patches were temporarily tracked during development. Nix source imports may have exposed them through the mounted host store. These runs do not satisfy hidden-material isolation acceptance.",
+    "Recorded code_revision was f36fd553fc5e271de8de332dbe9b948cc3fb2675 plus uncommitted implementation changes; it does not identify a reproducible committed build.",
+    "The sole completed pair was confounded by OpenCode service_starting on the fresh arm. No strategy comparison conclusion is justified.",
+    "Subsequent changes moved private grading material outside tracked sources, added digest verification and an exposure preflight, and replaced gold-informed curator obligations with the verbatim issue. This summary describes the earlier runs, not the corrected implementation."
+  ],
+  "runs": [
+    {
+      "task": "python-babel__babel-1194", "configuration": "continuous", "repeat": 1,
+      "state": "escalated", "failure_category": "token-budget", "public_review_ready": false,
+      "hidden_grade": "pass", "turns": 1, "attempts": 1, "tokens": 382520,
+      "duration_seconds": 307, "operator_interventions": 0, "gaps": []
+    },
+    {
+      "task": "python-babel__babel-1194", "configuration": "fresh", "repeat": 1,
+      "state": "failed", "failure_category": "env-failure", "public_review_ready": false,
+      "hidden_grade": "no_patch", "turns": 1, "attempts": 1, "tokens": 0,
+      "duration_seconds": 51, "operator_interventions": 0, "gaps": [],
+      "error": "harness: opencode responded 503: service_starting"
+    },
+    {
+      "task": "pylint-dev__pylint-10328", "configuration": "continuous", "repeat": 1,
+      "state": "escalated", "failure_category": "token-budget", "public_review_ready": false,
+      "hidden_grade": "fail", "turns": 1, "attempts": 1, "tokens": 785301,
+      "duration_seconds": 444, "operator_interventions": 0, "gaps": []
+    }
+  ],
+  "aggregate": {
+    "continuous": {"runs": 2, "review_ready": 0, "hidden_pass": 1, "hidden_fail": 1, "tokens": 1167821, "turns": 2, "duration_seconds": 751},
+    "fresh": {"runs": 1, "review_ready": 0, "hidden_pass": 0, "no_patch": 1, "infrastructure_failures": 1, "tokens": 0, "turns": 1, "duration_seconds": 51}
+  },
+  "smokes": [
+    {"name": "smoke-model", "outcome": "infrastructure_failure", "error": "sandbox entrypoint absent from mounted host store", "tokens": 0},
+    {"name": "smoke-ready", "outcome": "token_budget_escalation", "hidden_grade": "error", "error": "agent edits conflicted with hidden-test installation", "turns": 1, "tokens": 712675, "duration_seconds": 242},
+    {"name": "smoke-graded", "outcome": "token_budget_escalation", "hidden_grade": "fail", "turns": 1, "tokens": 748648, "duration_seconds": 231}
+  ],
+  "raw_artifacts": "eval/runs/phase-a-session/campaign.json and each rollout's result.json, patch.diff, and scratch SQLite database (gitignored; contains credentials and must not be published wholesale)",
+  "follow_on_candidates": [
+    "Observe and stop spend inside a multi-request OpenCode turn rather than only between turns.",
+    "Distinguish serve reachability from model-service readiness; investigate bounded handling of service_starting.",
+    "Use the issue-only obligation path and a clean Nix substrate for any acceptance rerun.",
+    "Only after a clean paired rerun: investigate reviewer-agent or gap-handling strategy changes. This evidence does not rank them."
+  ]
+}

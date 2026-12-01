@@ -229,8 +229,8 @@ async fn engine_admission_provisions_branch_pr_and_target_sha() {
         .await
         .unwrap();
 
-    let engine =
-        Engine::new(store.clone(), EngineConfig::default()).with_github(client(&mock.url()));
+    let engine = Engine::new(store.clone(), EngineConfig::default())
+        .with_forge(std::sync::Arc::new(client(&mock.url())));
     let report = engine.tick().await.unwrap();
     assert_eq!(report.admitted, 1);
 
@@ -284,8 +284,8 @@ async fn engine_admission_failure_fails_the_commission_with_attention() {
         .await
         .unwrap();
 
-    let engine =
-        Engine::new(store.clone(), EngineConfig::default()).with_github(client(&mock.url()));
+    let engine = Engine::new(store.clone(), EngineConfig::default())
+        .with_forge(std::sync::Arc::new(client(&mock.url())));
     engine.tick().await.unwrap();
 
     let commission = store.commission(commission_id).await.unwrap().unwrap();
@@ -396,8 +396,8 @@ async fn merged_prs_settle_their_commissions_terminal() {
         .await
         .unwrap();
 
-    let engine =
-        Engine::new(store.clone(), EngineConfig::default()).with_github(client(&mock.url()));
+    let engine = Engine::new(store.clone(), EngineConfig::default())
+        .with_forge(std::sync::Arc::new(client(&mock.url())));
     let report = engine.tick().await.unwrap();
 
     assert_eq!(report.merged, 1);

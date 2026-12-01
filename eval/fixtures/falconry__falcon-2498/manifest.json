@@ -1,0 +1,23 @@
+{
+  "instance_id": "falconry__falcon-2498",
+  "dataset_revision": "SWE-bench-Live/SWE-bench-Live@babb27e45e072219195db7a744bbf0d3c1a36e56 split=test",
+  "repo": "https://github.com/falconry/falcon",
+  "base_commit": "c8e7d1dd5af65939d30d88a0fbc6aa2f2c920935",
+  "target_ref": "main",
+  "spec_file": "issue.md",
+  "checks": [
+    {
+      "name": "sink-dispatch-regression",
+      "command": "nix develop -c python -m pytest -q tests/test_sinks.py"
+    }
+  ],
+  "grader": {
+    "private_dir": "../../private/falconry__falcon-2498",
+    "gold_sha256": "b066d8e760df704563c13e221d28b073e23e6f1d3d9b259f2555c7e0e77088a4",
+    "hidden_sha256": "bf3b9e22c097b5b9c81342ad170dd716ca9a9d8dbb6a0856838bce1c809ae572",
+    "command": "nix develop -c python -m pytest -q \"tests/asgi/test_ws.py::test_sinks[no-ws-arg]\" \"tests/asgi/test_ws.py::test_static_route\" \"tests/test_utils.py::test_has_arg_name\"",
+    "hidden_patch": "hidden-tests.patch",
+    "timeout_secs": 900
+  },
+  "calibrated": false
+}

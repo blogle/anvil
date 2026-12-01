@@ -28,6 +28,21 @@ sandbox-smoke: sandbox-load
 agent-sandbox-smoke: sandbox-load
     nix develop -c nix shell nixpkgs#kind nixpkgs#kubectl nixpkgs#docker-client --command bash scripts/agent-sandbox-smoke.sh
 
+# Materialize pinned eval fixture snapshots (anvil-eval fetch)
+eval-fetch:
+    nix develop -c cargo run -p anvil-eval -- fetch
+
+# Validate eval fixtures: baseline fails the hidden grader, gold passes
+eval-validate:
+    nix develop -c cargo run -p anvil-eval -- validate
+
+# One live rollout (podman + OpenCode) graded by the independent harness.
+# Provider credentials come from the operator's OPENCODE_AUTH_JSON_FILE via
+# the authorized onboarding path; if absent, the run reports itself blocked.
+eval-smoke task config: sandbox-load
+    nix develop -c env ANVIL_TEST_SANDBOX_IMAGE=docker.io/library/anvil-sandbox:latest \
+        cargo run -p anvil-eval -- run --task {{task}} --config {{config}} --image docker.io/library/anvil-sandbox:latest
+
 # Provision ANVIL_SECRET_KEY into .env if absent (the daemon refuses to boot without it)
 keygen:
     @if grep -q '^ANVIL_SECRET_KEY=' .env 2>/dev/null; then \

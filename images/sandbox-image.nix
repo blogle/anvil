@@ -91,6 +91,9 @@ nix2container.buildImage {
       "PATH=/bin"
       "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
       "GIT_SSL_CAINFO=/etc/ssl/certs/ca-bundle.crt"
+      # The nix client delegates to the host daemon; flakes need enabling on
+      # the client side (N14: `nix develop` inside the sandbox).
+      "NIX_CONFIG=experimental-features = nix-command flakes"
     ];
   };
 }

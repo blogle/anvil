@@ -133,7 +133,7 @@ async fn failed_checks_reprompt_with_reported_evidence_then_green_checks_converg
             ..EngineConfig::default()
         },
     )
-    .with_github(common::client(&github.url()))
+    .with_forge(std::sync::Arc::new(common::client(&github.url())))
     .with_sandbox(sandbox.clone())
     .with_harness(Arc::new(Harness::Scripted(harness.clone())));
 

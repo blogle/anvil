@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/anvil",
     "crates/anvil-api",
+    "crates/anvil-eval",
     "crates/anvilctl",
     "crates/anvil-router",
     "crates/anvild",

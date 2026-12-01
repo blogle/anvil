@@ -5,14 +5,9 @@ use anvil_api::{CheckConclusion, CheckStatus, ExternalState};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use serde_json::{json, Value};
 
-const TOKEN_CACHE_TTL: Duration = Duration::from_secs(50 * 60);
+use crate::forge::{Forge, ForgeError, ForgeOperation, Provisioned};
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct Provisioned {
-    pub target_sha: String,
-    pub branch: String,
-    pub pr_number: i64,
-}
+const TOKEN_CACHE_TTL: Duration = Duration::from_secs(50 * 60);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PullInfo {
@@ -443,4 +438,61 @@ pub fn parse_pull(body: &Value) -> Option<PullInfo> {
 
 fn parse_pull_list(body: &Value) -> Option<i64> {
     body.as_array()?.first()?.get("number")?.as_i64()
+}
+
+impl Forge for GithubClient {
+    fn installation_token<'a>(&'a self) -> ForgeOperation<'a, String> {
+        Box::pin(async move { Ok(self.token().await?) })
+    }
+
+    fn provision<'a>(
+        &'a self,
+        repo: &'a str,
+        campaign_slug: &'a str,
+        commission_slug: &'a str,
+        target_ref: &'a str,
+        title: &'a str,
+        body: &'a str,
+    ) -> ForgeOperation<'a, Provisioned> {
+        Box::pin(async move {
+            Ok(self
+                .provision(
+                    repo,
+                    campaign_slug,
+                    commission_slug,
+                    target_ref,
+                    title,
+                    body,
+                )
+                .await?)
+        })
+    }
+
+    fn external_state<'a>(
+        &'a self,
+        repo: &'a str,
+        pr_number: i64,
+        target_ref: &'a str,
+        admitted_target_sha: &'a str,
+    ) -> ForgeOperation<'a, ExternalState> {
+        Box::pin(async move {
+            Ok(self
+                .external_state(repo, pr_number, target_ref, admitted_target_sha)
+                .await?)
+        })
+    }
+
+    fn pull_merged<'a>(&'a self, repo: &'a str, pr_number: i64) -> ForgeOperation<'a, bool> {
+        Box::pin(async move { Ok(self.pull_merged(repo, pr_number).await?) })
+    }
+
+    fn repo_url(&self, repo: &str) -> String {
+        format!("https://github.com/{repo}.git")
+    }
+}
+
+impl From<GithubError> for ForgeError {
+    fn from(error: GithubError) -> Self {
+        Self::Remote(error.to_string())
+    }
 }

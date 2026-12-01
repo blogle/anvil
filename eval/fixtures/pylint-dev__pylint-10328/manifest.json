@@ -1,0 +1,23 @@
+{
+  "instance_id": "pylint-dev__pylint-10328",
+  "dataset_revision": "SWE-bench-Live/SWE-bench-Live@babb27e45e072219195db7a744bbf0d3c1a36e56 split=verified",
+  "repo": "https://github.com/pylint-dev/pylint",
+  "base_commit": "da772724fcc09b340185a8c5b45e77c5b3ff1069",
+  "target_ref": "main",
+  "spec_file": "issue.md",
+  "checks": [
+    {
+      "name": "booleaness-context-suggestion",
+      "command": "nix develop -c python .anvil-eval/check_booleaness_context.py"
+    }
+  ],
+  "grader": {
+    "private_dir": "../../private/pylint-dev__pylint-10328",
+    "gold_sha256": "6188e90a3bf50b9f617282c835ac90de241240c87bb9196572947e612b234d02",
+    "hidden_sha256": "e1a1e4d56ca55e88e706c6d1efa6b5f6da01a26a41b7e2db3624a4c34aa61b51",
+    "command": "nix develop -c python -m pytest -q \"tests/test_functional.py::test_functional[use_implicit_booleaness_not_comparison]\" \"tests/test_functional.py::test_functional[use_implicit_booleaness_not_comparison_to_string]\" \"tests/test_functional.py::test_functional[use_implicit_booleaness_not_comparison_to_zero]\" \"tests/test_functional.py::test_functional[use_implicit_booleaness_not_len]\"",
+    "hidden_patch": "hidden-tests.patch",
+    "timeout_secs": 900
+  },
+  "calibrated": true
+}

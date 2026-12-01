@@ -1,4 +1,5 @@
 pub mod engine;
+pub mod forge;
 pub mod github;
 pub mod harness;
 pub mod http;

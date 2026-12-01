@@ -105,6 +105,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "anvil-eval"
+version = "0.1.0"
+dependencies = [
+ "anvil-api",
+ "anvild",
+ "axum",
+ "clap",
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "time",
+ "tokio",
+]
+
+[[package]]
 name = "anvil-router"
 version = "0.1.0"
 
