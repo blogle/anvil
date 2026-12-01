@@ -81,6 +81,14 @@ impl Default for PodmanProvider {
 }
 
 impl PodmanProvider {
+    pub fn nix_store(&self) -> &Path {
+        &self.nix_store
+    }
+
+    pub fn nix_socket_dir(&self) -> &Path {
+        &self.nix_socket_dir
+    }
+
     pub async fn start(&self, spec: &SandboxSpec) -> Result<SandboxHandle, SandboxError> {
         validate_name(&spec.name)?;
         for (path, content) in &spec.files {
@@ -188,14 +196,10 @@ pub fn run_args(spec: &SandboxSpec, nix_store: &Path, nix_socket_dir: &Path) -> 
         "-d".to_owned(),
         "--name".to_owned(),
         spec.name.clone(),
-        "--network=pasta:--map-host-loopback=10.0.2.2".to_owned(),
-        "-v".to_owned(),
-        format!("{}:/nix/store:ro", nix_store.display()),
-        "-v".to_owned(),
-        format!("{}:/nix/var/nix/daemon-socket", nix_socket_dir.display()),
-        "-v".to_owned(),
-        format!("{}:/workspace", spec.workspace.display()),
     ];
+    args.extend(nix_bind_args(nix_store, nix_socket_dir));
+    args.push("-v".to_owned());
+    args.push(format!("{}:/workspace", spec.workspace.display()));
     for (key, value) in spec.env.iter().chain(std::iter::once((
         &"NIX_REMOTE".to_owned(),
         &"daemon".to_owned(),
@@ -207,6 +211,20 @@ pub fn run_args(spec: &SandboxSpec, nix_store: &Path, nix_socket_dir: &Path) -> 
     args.push(format!("127.0.0.1::{SERVE_PORT}"));
     args.push(spec.image.clone());
     args
+}
+
+/// The nix-sharing mounts every anvil-managed container gets: the host store
+/// read-only so build artifacts recycle per node, and the daemon socket so
+/// builds delegate to the host (N14). Shared by agent sandboxes and by the
+/// eval harness's verification/grading containers.
+pub fn nix_bind_args(nix_store: &Path, nix_socket_dir: &Path) -> Vec<String> {
+    vec![
+        "--network=pasta:--map-host-loopback=10.0.2.2".to_owned(),
+        "-v".to_owned(),
+        format!("{}:/nix/store:ro", nix_store.display()),
+        "-v".to_owned(),
+        format!("{}:/nix/var/nix/daemon-socket", nix_socket_dir.display()),
+    ]
 }
 
 async fn podman(args: &[String]) -> Result<Result<std::process::Output, String>, SandboxError> {

@@ -11,7 +11,8 @@ use serde_json::Value;
 use time::OffsetDateTime;
 use tokio::sync::watch;
 
-use crate::github::{pr_body, GithubClient, GithubError};
+use crate::forge::{Forge, ForgeError};
+use crate::github::pr_body;
 use crate::harness::{materialize_provider_config, Harness};
 use crate::sandbox::{SandboxError, SandboxProvider, SandboxSpec};
 use crate::store::{Store, StoreError};
@@ -131,7 +132,7 @@ pub enum EngineError {
 pub struct Engine {
     store: Store,
     config: EngineConfig,
-    github: Option<GithubClient>,
+    forge: Option<Arc<dyn Forge>>,
     sandbox: Option<Arc<dyn SandboxProvider>>,
     harness: Option<Arc<Harness>>,
 }
@@ -141,14 +142,14 @@ impl Engine {
         Self {
             store,
             config,
-            github: None,
+            forge: None,
             sandbox: None,
             harness: None,
         }
     }
 
-    pub fn with_github(mut self, github: GithubClient) -> Self {
-        self.github = Some(github);
+    pub fn with_forge(mut self, forge: Arc<dyn Forge>) -> Self {
+        self.forge = Some(forge);
         self
     }
 
@@ -483,7 +484,7 @@ impl Engine {
         };
 
         let mut env = provider_config.env;
-        if let Some(github) = &self.github {
+        if let Some(forge) = &self.forge {
             let Some(_pr_number) = commission.pr_number else {
                 self.fail_commission(
                     commission,
@@ -493,7 +494,7 @@ impl Engine {
                 .await?;
                 return Ok(());
             };
-            match github.installation_token().await {
+            match forge.installation_token().await {
                 Ok(token) => {
                     env.insert("ANVIL_GITHUB_TOKEN".to_owned(), token);
                 }
@@ -501,7 +502,7 @@ impl Engine {
             }
             env.insert(
                 "ANVIL_REPO_URL".to_owned(),
-                format!("https://github.com/{}.git", commission.repo),
+                forge.repo_url(&commission.repo),
             );
             env.insert("ANVIL_REPO_BRANCH".to_owned(), commission.branch.clone());
             env.insert("ANVIL_TARGET_REF".to_owned(), commission.target_ref.clone());
@@ -685,27 +686,21 @@ impl Engine {
         Ok(())
     }
 
-    async fn external_state(&self, commission: &Commission) -> Option<ExternalState> {
-        match &self.github {
-            None => Some(ExternalState {
-                checks: Vec::new(),
-                mergeable: true,
-                head_moved: false,
-                work_present: true,
-            }),
-            Some(github) => {
-                let pr_number = commission.pr_number?;
-                github
-                    .external_state(
-                        &commission.repo,
-                        pr_number,
-                        &commission.target_ref,
-                        &commission.target_sha,
-                    )
-                    .await
-                    .ok()
-            }
-        }
+    /// The commission's live external state through the configured forge —
+    /// the same observation the tick drives on. `None` when no forge is
+    /// configured or the forge cannot currently answer.
+    pub async fn external_state(&self, commission: &Commission) -> Option<ExternalState> {
+        let forge = self.forge.as_ref()?;
+        let pr_number = commission.pr_number?;
+        forge
+            .external_state(
+                &commission.repo,
+                pr_number,
+                &commission.target_ref,
+                &commission.target_sha,
+            )
+            .await
+            .ok()
     }
 
     async fn gap_loop_burned(
@@ -791,30 +786,34 @@ impl Engine {
                 .iter()
                 .filter(|c| c.state == CommissionState::Pending && c.wave == pending_wave)
             {
-                self.admit_commission(&campaign, commission).await?;
-                report.admitted += 1;
+                if self.admit_commission(&campaign, commission).await? {
+                    report.admitted += 1;
+                }
             }
         }
         Ok(())
     }
 
+    /// Provision and admit one pending commission; false when provisioning
+    /// failed (the commission is failed with an attention item instead).
     async fn admit_commission(
         &self,
         campaign: &anvil_api::Campaign,
         commission: &Commission,
-    ) -> Result<(), EngineError> {
-        let Some(github) = &self.github else {
-            let to = apply(&commission.state, Transition::Admit)?;
-            let event = state_changed(commission, &to, Value::Null);
-            self.store
-                .transition_commission(commission.id, to, &[event], None)
-                .await?;
-            return Ok(());
+    ) -> Result<bool, EngineError> {
+        let Some(forge) = &self.forge else {
+            self.fail_commission(
+                commission,
+                "no code forge configured: onboard credentials with `anvil auth add` or `just auth-onboard`",
+                AttentionKind::EnvFailure,
+            )
+            .await?;
+            return Ok(false);
         };
         let obligations = self.store.obligations(commission.id).await?;
         let texts: Vec<String> = obligations.iter().map(|o| o.text.clone()).collect();
         let body = pr_body(&commission.spec, &texts);
-        let provisioned = github
+        let provisioned = forge
             .provision(
                 &commission.repo,
                 &campaign.slug,
@@ -848,16 +847,19 @@ impl Engine {
                         &events,
                     )
                     .await?;
+                Ok(true)
             }
-            Err(error) => self.fail_provisioning(commission, &error).await?,
+            Err(error) => {
+                self.fail_provisioning(commission, &error).await?;
+                Ok(false)
+            }
         }
-        Ok(())
     }
 
     async fn fail_provisioning(
         &self,
         commission: &Commission,
-        error: &GithubError,
+        error: &ForgeError,
     ) -> Result<(), EngineError> {
         self.fail_commission(
             commission,
@@ -868,7 +870,7 @@ impl Engine {
     }
 
     async fn settle_merged_commissions(&self, report: &mut TickReport) -> Result<(), EngineError> {
-        let Some(github) = &self.github else {
+        let Some(forge) = &self.forge else {
             return Ok(());
         };
         let candidates = self
@@ -892,7 +894,7 @@ impl Engine {
             let Some(pr_number) = commission.pr_number else {
                 continue;
             };
-            let merged = github
+            let merged = forge
                 .pull_merged(&commission.repo, pr_number)
                 .await
                 .unwrap_or(false);

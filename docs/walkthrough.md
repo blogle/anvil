@@ -56,10 +56,10 @@ them cheap to verify:
 
 1. **State is derived from observables, never resident.** The engine is a
    stateless cadence tick that reads two observables — the SQLite store (the
-   canonical internal record) and live GitHub state (PR checks, mergeability,
+   canonical internal record) and live forge state (PR checks, mergeability,
    target-head movement, fetched fresh through `external_state`,
-   `crates/anvild/src/engine.rs:616`) — decides, and writes back. A restarted
-   daemon resumes with zero ceremony (`crates/anvild/src/main.rs:56` closes
+   `crates/anvild/src/engine.rs`) — decides, and writes back. A restarted
+   daemon resumes with zero ceremony (`crates/anvild/src/main.rs` closes
    turns left in flight by the previous boot, and off it goes).
 2. **Anvil never commits.** It provisions the branch and draft PR at admission;
    the agent owns every commit and push; PR checks are the convergence gate.
@@ -74,7 +74,7 @@ One Cargo workspace, one nix flake, one docs tree:
 anvil-next/
 ├── AGENTS.md               # the map for agents (you are expected to obey it)
 ├── justfile                # docs · ci-check · ci-verify · keygen · auth-onboard · daemon …
-├── Cargo.toml              # workspace: 5 members, shared dep versions
+├── Cargo.toml              # workspace: 6 members, shared dep versions
 ├── ci.nix                  # blogle/sdlc contract: check (admission) + verify (merge-candidate)
 ├── flake.nix               # crane-built packages, the sandbox image, the docs app
 ├── .changes/               # changelog stubs — never edit CHANGELOG.md directly
@@ -83,8 +83,10 @@ anvil-next/
 │   ├── anvil/              # operator CLI
 │   ├── anvild/             # the control plane (daemon)
 │   ├── anvilctl/            # sandbox signal CLI (done / attention)
+│   ├── anvil-eval/          # the opt-in internal eval instrument (docs/eval.md)
 │   └── anvil-router/       # preview proxy (stub — see §9)
 ├── docs/                   # this tree: spec, architecture, research, mockups
+├── eval/fixtures/          # pinned SWE-bench-Live manifests, issues, environments, public checks
 └── skills/                 # software-craft (implementation rules) · walkthrough-author (doc upkeep)
 ```
 
@@ -93,7 +95,7 @@ stubs, `just release-plan` previews the next version, and CI lands work through
 the Mergify queue with `integration:auto`. The changelog and the board tell you
 what changed and what's left; this page tells you where things live.
 
-## 3. Five packages, one wire contract
+## 3. Packages, one wire contract
 
 ![Workspace diagram: five crates, the anvild control plane, and the systems each module talks to](walkthrough-architecture.svg)
 
@@ -103,6 +105,7 @@ what changed and what's left; this page tells you where things live.
 | `anvil` | bin | Operator CLI. Deliberately tiny dependency tree (clap, reqwest, serde) so a laptop install never compiles the daemon's world. |
 | `anvild` | bin | The control plane. All heavy deps (axum, sqlx, chacha20poly1305, jsonwebtoken, podman via CLI) live only here. |
 | `anvilctl` | bin | The sandbox signal CLI. Near-zero deps; ships inside the sandbox image. |
+| `anvil-eval` | lib + bin | Opt-in internal comparisons: the local-git Forge, runner-controlled public verification, and independent grading; `docs/eval.md` describes isolation and usage. |
 | `anvil-router` | bin | Preview proxy, planned as its own process so preview URLs survive daemon restarts. Currently a stub. |
 
 The client binaries talk REST+JSON to the daemon over HTTP; nothing links them
@@ -149,7 +152,8 @@ decides what happens next; `http` translates requests and never orchestrates.
 | `strategy` | `anvild/src/strategy.rs` | `compose_turn` + `evaluate` — the experimentation surface |
 | `harness` | `anvild/src/harness.rs` | The `InnerHarness` port: opencode serve adapter, provider-config materialization, SSE parser, scripted test double |
 | `sandbox` | `anvild/src/sandbox.rs` | The `SandboxProvider` port: podman + in-memory impls, the nix bind-mount plumbing |
-| `github` | `anvild/src/github.rs` | GitHub App: installation tokens, branch/PR provisioning, check polling |
+| `github` | `anvild/src/github.rs` | GitHub App: installation tokens, branch/PR provisioning, check polling — and the production `Forge` impl |
+| `forge` | `anvild/src/forge.rs` | The `Forge` port the engine consumes for provisioning and external state; the eval crate's local-git impl drives the same engine |
 | `store` | `anvild/src/store.rs` | SQLite (WAL): every table, every query, the event log — the only module that knows SQL |
 | `secrets` | `anvild/src/secrets.rs` | ChaCha20-Poly1305 sealing for credentials at rest |
 
@@ -550,6 +554,7 @@ composed turn. The test tree mirrors the module tree:
 | `anvild/tests/http.rs` + `api.rs` | The route surface: resources, idempotency, signals, inbox |
 | `anvild/tests/store.rs` | Persistence roundtrips, events, attention, tokens |
 | `anvild/tests/secrets.rs` | AEAD roundtrip, wrong-key failure, legacy-plaintext tolerance |
+| `anvil-eval/tests/local_forge.rs` | The local-git forge + check runner: push observation, failing-SHA gap reprompts, SHA-keyed results across restarts, repeat isolation, patch extraction, grader validation |
 | `anvil/tests/cli.rs` · `anvilctl/tests/cli.rs` | Both CLIs against a real in-memory daemon over real HTTP |
 
 The tiers map onto CI: `just ci-check` builds the admission checks
@@ -581,6 +586,16 @@ yours.
 
 This tree is mid-M1; a few places where the implementation runs ahead of (or
 sideways of) the written architecture, flagged rather than hidden:
+
+<div class="w-note">
+<b>The engine no longer synthesizes external state.</b> Provisioning,
+external state, merge settlement, and push credentials live behind the
+<code>Forge</code> port (<code>anvild/src/forge.rs</code>) — GitHub is the
+production implementation; the daemon without credentials fails admissions
+with an env-failure attention item instead of vacuously converging, and the
+eval harness drives the same engine through an eval-only local-git
+implementation (<a href="eval.md">docs/eval.md</a>).
+</div>
 
 <div class="w-note">
 <b>anvil-router is a stub.</b> <code>crates/anvil-router/src/main.rs</code> is

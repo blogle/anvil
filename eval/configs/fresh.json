@@ -1,0 +1,9 @@
+{
+  "name": "fresh",
+  "strategy": {
+    "model": "openai/gpt-6.1-sol#high",
+    "opencode_auth": "openai",
+    "session": "fresh",
+    "turn_timeout_secs": 600
+  }
+}

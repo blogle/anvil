@@ -14,6 +14,7 @@ This documentation is the system of record for the anvil-next implementation.
 | [Architecture](architecture.md) | Packages, modules, dependency rules, type invariants, decision log |
 | [Walkthrough](walkthrough.md) | Guided codebase tour: layout, packages, the loop, the seams, the tests |
 | [Agent Sandbox](agent-sandbox.md) | Kubernetes runtime setup and isolated smoke test |
+| [Eval](eval.md) | `anvil-eval`: the opt-in internal comparative instrument (local-git forge, pinned fixtures, independent grader) |
 | [Mockups](mockups/inbox.html) | Non-normative UI sketches: [inbox](mockups/inbox.html) · [campaign](mockups/campaign.html) · [commission](mockups/commission.html) |
 | [Research](research.md) | Prior-art digests that informed the spec |
 

@@ -7,7 +7,7 @@ never restates.
 
 ## 1. Packages
 
-One Cargo workspace; five packages, each earning its existence by build cost,
+One Cargo workspace; six packages, each earning its existence by build cost,
 distribution surface, or contract identity:
 
 | Package | Kind | Why it exists |
@@ -17,6 +17,7 @@ distribution surface, or contract identity:
 | `anvild` | bin | The control plane. All heavy dependencies (axum, sqlx, kube-rs, podman client, OTel) live only here. |
 | `anvilctl` | bin | Sandbox signal CLI (`done`, `attention`). Near-zero deps; ships inside the sandbox image. |
 | `anvil-router` | bin | Preview proxy. Separate process by design (pages stay routable across daemon restarts). |
+| `anvil-eval` | lib + bin | Opt-in comparative instrument; its local repository adapter, fixture curation, verification, and grading stay outside the production daemon. |
 
 **MUST:** the client CLI never gains a dependency on any package that pulls the
 daemon's dependency tree; the wire contract exists only once, in `anvil-api`.
@@ -32,7 +33,10 @@ engine    → the cadence tick: due-work scan, wave admission, state transitions
 strategy  → turn composition + outcome evaluation policy (the experimentation surface)
 sandbox   → SandboxProvider port; podman + agent-sandbox impls; image, nix mounts, TTL
 harness   → InnerHarness port; opencode serve/API adapter; config materialization
-github    → GitHub App: installation tokens, branch/PR provisioning, check polling
+github    → GitHub App: installation tokens, branch/PR provisioning, check
+            polling; the production `Forge` implementation
+forge     → the repository/check port the engine consumes; GitHub in
+            production, an eval-only local-git impl in `anvil-eval`
 store     → SQLite: the only module that knows SQL; all durable state + events
 ```
 
@@ -127,6 +131,7 @@ Encode truth in the structure (see also the
 | 012 | DB-canonical obligations, push/pull hybrid | workspace ledger as truth | Structured, auditable, relayed into prompts per turn; agent reports via `anvilctl`, evidence extracted deterministically |
 | 013 | Port-in-hostname routing convention | registration/discovery | Statefuls nothing: `<port>.<slug>.preview.<domain>` needs only substrate labels; nothing to listen-check |
 | 014 | Agent owns commits/pushes; Anvil provisions branch+draft PR at admission | control-plane pushes between turns | Agent autonomy; PR checks become a live verification signal from the first push; Anvil never commits |
+| 015 | `Forge` port behind the engine (GitHub impl in production); eval-only local-git impl in the `anvil-eval` workspace member | config-level backend selector; eval branches inside daemon modules | The engine's convergence gate is one seam; production has no fallback or selector to misuse; eval tooling lives at its own seam and the daemon's surface stays small |
 
 ## 7. Data model (non-normative sketch)
 

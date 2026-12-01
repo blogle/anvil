@@ -357,9 +357,15 @@ Mutable work state (issues, sequencing) lives on the ANVIL board under modules
 
 HA / multi-replica / Postgres; GitHub webhooks (polling only; a Tailscale-ingress
 webhook path may come later); cross-node nix binary caches; auto-merge by
-default; explicit `depends_on` DAGs; agent-to-agent messaging; benchmark/eval
-harness (a future ambition, informally via telemetry); multi-tenant auth/OIDC;
-live token streaming in the UI; non-Linux sandboxes; making the exec-per-turn
+default; explicit `depends_on` DAGs; agent-to-agent messaging; **external
+benchmark scores or routine CI eval gating** (an *internal comparative eval
+instrument* — `anvil-eval`, driving the production engine against pinned
+public-dataset fixtures through an eval-only local-git forge — is allowed as
+an opt-in operator command; its results are internal comparisons for
+strategy/model/prompt decisions, never uncontaminated benchmark claims, and
+never a routine CI gate; production commissions use GitHub PRs only —
+N1/N5/N6 are untouched by the instrument); multi-tenant auth/OIDC; live
+token streaming in the UI; non-Linux sandboxes; making the exec-per-turn
 adapter the default.
 
 ## 7. Prior-art mapping

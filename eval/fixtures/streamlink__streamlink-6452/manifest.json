@@ -1,0 +1,23 @@
+{
+  "instance_id": "streamlink__streamlink-6452",
+  "dataset_revision": "SWE-bench-Live/SWE-bench-Live@babb27e45e072219195db7a744bbf0d3c1a36e56 split=verified",
+  "repo": "https://github.com/streamlink/streamlink",
+  "base_commit": "e520a5e531faa5961a260fd38db476008a86d718",
+  "target_ref": "main",
+  "spec_file": "issue.md",
+  "checks": [
+    {
+      "name": "plugin-metadata-regression",
+      "command": "nix develop -c env PYTHONPATH=src python -m pytest -q \"tests/test_plugins.py::TestPluginMetadata::test_no_unknown[euronews]\" \"tests/test_plugins.py::TestPluginMetadata::test_required[euronews]\" \"tests/test_plugins.py::TestPluginMetadata::test_order[euronews]\" \"tests/test_plugins.py::TestPluginTests::test_plugin_has_tests[euronews]\""
+    }
+  ],
+  "grader": {
+    "private_dir": "../../private/streamlink__streamlink-6452",
+    "gold_sha256": "16b986742af2a9a77d247cf43f1d4e290fb6e7a14d97c7e662051e6734d49a30",
+    "hidden_sha256": "f0093d795324d97ebdaa4ea132bfa2ed5daf12cd089ed5af0b2e150fd9df3b2b",
+    "command": "nix develop -c env PYTHONPATH=src python -m pytest -q tests/plugins/test_euronews.py",
+    "hidden_patch": "hidden-tests.patch",
+    "timeout_secs": 900
+  },
+  "calibrated": false
+}

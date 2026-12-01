@@ -4,3 +4,6 @@
 .env
 node_modules/
 __pycache__/
+eval/fixtures/cache/
+eval/runs/
+eval/private/

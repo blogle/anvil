@@ -7,8 +7,11 @@ use anvil_api::{AttentionKind, CommissionState, EventKind, NewCampaign, NewCommi
 use anvild::engine::{apply, Engine, EngineConfig, Transition};
 use anvild::harness::{Harness, HarnessError, ScriptedHarness, TurnReceipt};
 use anvild::sandbox::{SandboxProvider, SandboxSpec};
+#[path = "fixtures/forge.rs"]
+mod forge_fixture;
 #[path = "fixtures/sandbox.rs"]
 mod sandbox_fixture;
+use forge_fixture::SyntheticForge;
 use sandbox_fixture::TestSandbox;
 
 impl TestSandbox {
@@ -67,6 +70,7 @@ fn engine(store: &Store, heartbeat_timeout: Duration, turn_timeout: Duration) ->
             ..EngineConfig::default()
         },
     )
+    .with_forge(std::sync::Arc::new(SyntheticForge))
 }
 
 #[tokio::test]
@@ -101,8 +105,9 @@ async fn terminal_commission_sandbox_is_destroyed_once_and_logged() {
             .await
             .unwrap();
     }
-    let within_grace =
-        Engine::new(store.clone(), EngineConfig::default()).with_sandbox(sandbox.clone());
+    let within_grace = Engine::new(store.clone(), EngineConfig::default())
+        .with_forge(std::sync::Arc::new(SyntheticForge))
+        .with_sandbox(sandbox.clone());
     within_grace.tick().await.unwrap();
     for name in [stable, legacy] {
         assert!(sandbox.is_running(name).await.unwrap());
@@ -306,6 +311,38 @@ fn transition_table_rejects_illegal_paths() {
 }
 
 #[tokio::test]
+async fn a_commission_without_a_forge_fails_instead_of_converging_vacuously() {
+    let (store, _dir) = temp_store().await;
+    let campaign_id = store.insert_campaign(campaign("payments")).await.unwrap();
+    let commission_id = store
+        .insert_commission(commission(campaign_id, 1))
+        .await
+        .unwrap();
+
+    let report = Engine::new(
+        store.clone(),
+        EngineConfig {
+            heartbeat_timeout: mins(30),
+            turn_timeout: hrs(2),
+            ..EngineConfig::default()
+        },
+    )
+    .tick()
+    .await
+    .unwrap();
+
+    assert_eq!(report.admitted, 0);
+    let loaded = store.commission(commission_id).await.unwrap().unwrap();
+    assert!(matches!(
+        loaded.state,
+        CommissionState::Failed { ref cause } if cause.contains("no code forge")
+    ));
+    let attention = store.open_attention().await.unwrap();
+    assert_eq!(attention.len(), 1);
+    assert_eq!(attention[0].kind, AttentionKind::EnvFailure);
+}
+
+#[tokio::test]
 async fn first_wave_admits_immediately() {
     let (store, _dir) = temp_store().await;
     let campaign_id = store.insert_campaign(campaign("payments")).await.unwrap();
@@ -319,12 +356,14 @@ async fn first_wave_admits_immediately() {
 
     let loaded = store.commission(commission_id).await.unwrap().unwrap();
     assert_eq!(loaded.state, CommissionState::Active);
+    assert_eq!(loaded.branch, "anvil/payments/invoice-1");
 
     let events = store.events_since(0, 100).await.unwrap();
-    assert_eq!(events.len(), 1);
-    assert_eq!(events[0].kind, EventKind::StateChanged);
-    assert_eq!(events[0].payload["from"], "pending");
-    assert_eq!(events[0].payload["to"], "active");
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].kind, EventKind::CommissionAdmitted);
+    assert_eq!(events[1].kind, EventKind::StateChanged);
+    assert_eq!(events[1].payload["from"], "pending");
+    assert_eq!(events[1].payload["to"], "active");
 }
 
 #[tokio::test]
@@ -446,8 +485,8 @@ async fn stale_attempt_heartbeat_escalates_with_events_and_attention() {
     assert_eq!(attention[0].commission_id, commission_id);
 
     let events = store.events_since(0, 100).await.unwrap();
-    assert_eq!(events.len(), 2);
-    assert_eq!(events[1].payload["to"], "escalated");
+    assert_eq!(events.len(), 3);
+    assert_eq!(events[2].payload["to"], "escalated");
 }
 
 #[tokio::test]
@@ -637,6 +676,7 @@ async fn a_failed_teardown_does_not_stop_unrelated_progress() {
             ..EngineConfig::default()
         },
     )
+    .with_forge(std::sync::Arc::new(SyntheticForge))
     .with_sandbox(Arc::new(TestSandbox::default()))
     .with_harness(Arc::new(Harness::Scripted(scripted)));
 
@@ -708,6 +748,7 @@ async fn a_failed_replacement_ends_the_attempt_without_running_the_harness() {
             ..EngineConfig::default()
         },
     )
+    .with_forge(std::sync::Arc::new(SyntheticForge))
     .with_sandbox(Arc::new(TestSandbox::default()))
     .with_harness(Arc::new(Harness::Scripted(scripted.clone())));
 
@@ -758,6 +799,7 @@ async fn a_retry_recreates_the_sandbox_with_updated_configuration() {
             ..EngineConfig::default()
         },
     )
+    .with_forge(std::sync::Arc::new(SyntheticForge))
     .with_sandbox(Arc::new(TestSandbox::default()))
     .with_harness(Arc::new(Harness::Scripted(scripted)));
 

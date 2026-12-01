@@ -1,0 +1,5 @@
+{
+  "type": "feature",
+  "semver": "minor",
+  "summary": "anvil-eval: the opt-in internal comparative instrument (spec §6 amended). The engine's repository/check seam becomes the Forge port (GitHub stays the production implementation; no backend selector), admission without a forge fails honestly instead of synthesizing green, and the eval workspace member drives the production engine against pinned SWE-bench-Live fixtures through an isolated bare-git remote per rollout with SHA-keyed public checks, then grades the frozen patch once with hidden tests in a credential-less fresh environment. Deterministic tests cover push observation, failing-SHA gap reprompts to review-ready, results that never leak across SHAs or restarts, repeat isolation, and patch extraction; per-rollout and paired-comparison JSON records attribute every attempt's model and spend."
+}

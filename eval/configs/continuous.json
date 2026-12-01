@@ -1,0 +1,9 @@
+{
+  "name": "continuous",
+  "strategy": {
+    "model": "openai/gpt-6.1-sol#high",
+    "opencode_auth": "openai",
+    "session": "continuous",
+    "turn_timeout_secs": 600
+  }
+}

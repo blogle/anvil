@@ -129,7 +129,7 @@ async fn daemon() -> ExitCode {
 
     let mut engine = Engine::new(store.clone(), config);
     if let Some(github) = github_from_credentials(&store).await {
-        engine = engine.with_github(github);
+        engine = engine.with_forge(Arc::new(github));
     }
     engine = engine
         .with_sandbox(sandbox)

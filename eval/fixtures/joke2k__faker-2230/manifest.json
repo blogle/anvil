@@ -1,0 +1,23 @@
+{
+  "instance_id": "joke2k__faker-2230",
+  "dataset_revision": "SWE-bench-Live/SWE-bench-Live@babb27e45e072219195db7a744bbf0d3c1a36e56 split=test",
+  "repo": "https://github.com/joke2k/faker",
+  "base_commit": "73efc82d92951c5245ff25c824f29a16d040be7b",
+  "target_ref": "main",
+  "spec_file": "issue.md",
+  "checks": [
+    {
+      "name": "ko-kr-company-realistic",
+      "command": "nix develop -c python .anvil-eval/check_kokr_company.py"
+    }
+  ],
+  "grader": {
+    "private_dir": "../../private/joke2k__faker-2230",
+    "gold_sha256": "09efe043364b6aad85a4e6df69fa9bf3d0eb9069d5b94ecfda776cc2d6260e8f",
+    "hidden_sha256": "ef1e384433fea2b5924923860aaf242c1efdea9724113e71aef4526ecc5fcbfe",
+    "command": "nix develop -c python -m pytest -q -p faker.contrib.pytest.plugin \"tests/providers/test_company.py::TestKoKr::test_company_name_word\" \"tests/providers/test_company.py::TestAzAz::test_company_suffix\" \"tests/providers/test_company.py::TestDeAt::test_company\" \"tests/providers/test_company.py::TestFrFr::test_siren\"",
+    "hidden_patch": "hidden-tests.patch",
+    "timeout_secs": 900
+  },
+  "calibrated": true
+}
